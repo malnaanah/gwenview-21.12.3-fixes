@@ -64,7 +64,8 @@ The display duration is configurable in "Configure Gwenview" > General,
 directly after the navigation end settings:
 
   * Option: "Overlay message duration"
-  * Range: 1 to 5 seconds (default: 2 seconds)
+  * Range: 1 to 5 seconds (default: 2 seconds, changed to 1 second by
+    patch 0004)
   * Config key: ImageView/NavigationEndMessageDuration
 
 With the "Loop" behavior, the same message is shown first and Gwenview waits
