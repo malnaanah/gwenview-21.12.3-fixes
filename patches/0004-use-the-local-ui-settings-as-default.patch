@@ -1,0 +1,134 @@
+--- a/app/gwenviewui.rc
++++ b/app/gwenviewui.rc
+@@ -100,17 +100,29 @@
+ <ToolBar name="mainToolBar" noMerge="1">
+     <text>Main Toolbar</text>
+     <Action name="go_start_page" />
+-    <Separator/>
++    <Separator name="separator_0"/>
+     <Action name="browse" />
+     <Action name="view" />
+-    <Action name="align_with_sidebar" />
+-    <Separator/>
++    <Action name="toggle_slideshow" />
++    <Separator name="separator_1"/>
+     <Action name="go_previous" />
+     <Action name="go_next" />
+-    <Action name="toggle_operations_sidebar" />
+-    <Action name="share" />
+-    <Spacer/>
++    <Separator name="separator_2"/>
++    <Action name="view_zoom_in" />
++    <Action name="view_zoom_out" />
++    <Action name="view_zoom_to_fit" />
++    <Action name="view_actual_size" />
+     <Action name="fullscreen" />
++    <Separator name="separator_3"/>
++    <Action name="deletefile" />
++    <Action name="file_trash" />
++    <Separator name="separator_4"/>
++    <Action name="rotate_left" />
++    <Action name="rotate_right" />
++    <Separator name="separator_5"/>
++    <Action name="resize" />
++    <Action name="crop" />
++    <Action name="red_eye_reduction" />
+     <Action name="hamburger_menu"/>
+ </ToolBar>
+ <ActionProperties scheme="Default">
+--- a/app/generalconfigpage.ui
++++ b/app/generalconfigpage.ui
+@@ -105,7 +105,7 @@
+       <number>5</number>
+      </property>
+      <property name="value">
+-      <number>2</number>
++      <number>1</number>
+      </property>
+     </widget>
+    </item>
+--- a/lib/gwenviewconfig.kcfg
++++ b/lib/gwenviewconfig.kcfg
+@@ -29,6 +29,7 @@
+         </entry>
+ 
+         <entry name="SideBarSplitterSizes" type="IntList">
++            <default>182, 841</default>
+         </entry>
+     </group>
+ 
+@@ -44,7 +45,7 @@
+                 <choice name="BackgroundColorWidget::Neutral"/>
+                 <choice name="BackgroundColorWidget::Dark"/>
+             </choices>
+-            <default>BackgroundColorWidget::Auto</default>
++            <default>BackgroundColorWidget::Neutral</default>
+         </entry>
+ 
+         <entry name="HistoryEnabled" type="Bool">
+@@ -102,7 +103,7 @@
+         </entry>
+ 
+         <entry name="SideBarPage" type="String">
+-            <default>information</default>
++            <default>operations</default>
+         </entry>
+         <entry name="FullScreenBackground" type="Enum">
+             <choices name="Gwenview::FullScreenBackground::Enum">
+@@ -135,7 +136,7 @@
+             <default></default>
+         </entry>
+         <entry name="ShowFullScreenThumbnails" type="Bool">
+-            <default>true</default>
++            <default>false</default>
+         </entry>
+         <entry name="FullScreenModeActive" type="Bool">
+             <default>false</default>
+@@ -161,7 +162,7 @@
+                 <choice name="MouseWheelBehavior::Browse"/>
+                 <choice name="MouseWheelBehavior::Zoom"/>
+             </choices>
+-            <default>MouseWheelBehavior::Scroll</default>
++            <default>MouseWheelBehavior::Browse</default>
+         </entry>
+ 
+         <entry name="EnlargeSmallerImages" type="Bool">
+@@ -246,7 +247,7 @@
+         </entry>
+ 
+         <entry name="NavigationEndMessageDuration" type="Int">
+-            <default>2</default>
++            <default>1</default>
+             <min>1</min>
+             <max>5</max>
+             <whatsthis>Defines how long the overlay message shown when trying
+--- a/app/mainwindow.cpp
++++ b/app/mainwindow.cpp
+@@ -1002,6 +1002,10 @@
+     d->mSaveBar->initActionDependentWidgets();
+ 
+     createGUI();
++
++    // The main toolbar is fixed in the reference user configuration.
++    toolBar()->setMovable(false);
++
+     loadConfig();
+ 
+     connect(DocumentFactory::instance(), &DocumentFactory::modifiedDocumentListChanged, this, &MainWindow::slotModifiedDocumentListChanged);
+@@ -1912,8 +1916,14 @@
+ {
+     // We need to delay initializing the action state until the menu bar has
+     // been initialized, that's why it's done only in the showEvent()
+-    if (GwenviewConfig::lastUsedVersion() == -1 && toolBar()->actions().contains(d->mHamburgerMenu)) {
+-        menuBar()->hide();
++    if (GwenviewConfig::lastUsedVersion() == -1) {
++        if (toolBar()->actions().contains(d->mHamburgerMenu)) {
++            menuBar()->hide();
++        }
++        // Like the reference user configuration, start with a maximized window
++        if (!isMaximized() && !isFullScreen()) {
++            showMaximized();
++        }
+     }
+     d->mShowMenuBarAction->setChecked(menuBar()->isVisible());
+     KXmlGuiWindow::showEvent(event);

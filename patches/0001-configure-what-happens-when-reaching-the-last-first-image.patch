@@ -1,0 +1,646 @@
+Subject: [PATCH] Configure what happens when reaching the last/first image
+
+Gwenview used to display a message offering to stay where you are, to jump
+to the first/last image or to go back to the document list whenever the last
+or the first image of a folder was reached.
+
+This message is dropped.  Instead, two new options are offered in
+"Configure Gwenview" > General:
+
+  * "When reaching last/first image in scrolling" with the choices
+    "Stay there" and "Loop"
+  * "When reaching last/first image in slideshow" with the choices
+    "Stay there" and "Loop"
+
+The first one controls what happens while browsing the images, the second
+one what happens while a slideshow is running.  "Stay there" keeps the
+current image displayed, "Loop" continues with the first/last image.
+
+The "Loop" entry of the slideshow options now uses the new slideshow
+setting, the old "slide show/loop" configuration key is not used anymore.
+
+diff --git a/app/configdialog.cpp b/app/configdialog.cpp
+index b0c0a8f..e4c3547 100644
+--- a/app/configdialog.cpp
++++ b/app/configdialog.cpp
+@@ -29,6 +29,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA.
+ 
+ // Local
+ #include <lib/gwenviewconfig.h>
++#include <lib/navigationendbehavior.h>
+ 
+ namespace Gwenview
+ {
+@@ -52,11 +53,15 @@ ConfigDialog::ConfigDialog(QWidget *parent)
+     // General
+     widget = setupPage(mGeneralConfigPage);
+ 
+-    mWrapNavigationBehaviorGroup = new InvisibleButtonGroup(widget);
+-    mWrapNavigationBehaviorGroup->setObjectName(QStringLiteral("kcfg_NavigationEndNotification"));
+-    mWrapNavigationBehaviorGroup->addButton(mGeneralConfigPage.neverShowWrapNoticeRadioButton, int(SlideShow::NavigationEndNotification::NeverWarn));
+-    mWrapNavigationBehaviorGroup->addButton(mGeneralConfigPage.wrapNoticeOnSlideshowRadioButton, int(SlideShow::NavigationEndNotification::WarnOnSlideshow));
+-    mWrapNavigationBehaviorGroup->addButton(mGeneralConfigPage.alwaysShowWrapNoticeRadioButton, int(SlideShow::NavigationEndNotification::AlwaysWarn));
++    mNavigationEndBehaviorGroup = new InvisibleButtonGroup(widget);
++    mNavigationEndBehaviorGroup->setObjectName(QStringLiteral("kcfg_NavigationEndBehavior"));
++    mNavigationEndBehaviorGroup->addButton(mGeneralConfigPage.stayThereWhenScrollingRadioButton, int(NavigationEndBehavior::Stay));
++    mNavigationEndBehaviorGroup->addButton(mGeneralConfigPage.loopWhenScrollingRadioButton, int(NavigationEndBehavior::Loop));
++
++    mSlideshowNavigationEndBehaviorGroup = new InvisibleButtonGroup(widget);
++    mSlideshowNavigationEndBehaviorGroup->setObjectName(QStringLiteral("kcfg_SlideshowNavigationEndBehavior"));
++    mSlideshowNavigationEndBehaviorGroup->addButton(mGeneralConfigPage.stayThereWhenSlideshowRadioButton, int(NavigationEndBehavior::Stay));
++    mSlideshowNavigationEndBehaviorGroup->addButton(mGeneralConfigPage.loopWhenSlideshowRadioButton, int(NavigationEndBehavior::Loop));
+ 
+     mFullScreenBackgroundGroup = new InvisibleButtonGroup(widget);
+     mFullScreenBackgroundGroup->setObjectName(QStringLiteral("kcfg_FullScreenBackground"));
+diff --git a/app/configdialog.h b/app/configdialog.h
+index 818bba6..77971c4 100644
+--- a/app/configdialog.h
++++ b/app/configdialog.h
+@@ -41,7 +41,8 @@ public:
+     ConfigDialog(QWidget *parent);
+ 
+ private:
+-    InvisibleButtonGroup *mWrapNavigationBehaviorGroup = nullptr;
++    InvisibleButtonGroup *mNavigationEndBehaviorGroup = nullptr;
++    InvisibleButtonGroup *mSlideshowNavigationEndBehaviorGroup = nullptr;
+     InvisibleButtonGroup *mAlphaBackgroundModeGroup = nullptr;
+     InvisibleButtonGroup *mWheelBehaviorGroup = nullptr;
+     InvisibleButtonGroup *mAnimationMethodGroup = nullptr;
+diff --git a/app/generalconfigpage.ui b/app/generalconfigpage.ui
+index f151a3c..5800a3a 100644
+--- a/app/generalconfigpage.ui
++++ b/app/generalconfigpage.ui
+@@ -38,35 +38,52 @@
+    <item row="2" column="0">
+     <widget class="QLabel" name="label_7">
+      <property name="text">
+-      <string>Notify after reaching the last image:</string>
++      <string>When reaching last/first image in scrolling:</string>
+      </property>
+      <property name="buddy">
+-      <cstring>neverShowWrapNoticeRadioButton</cstring>
++      <cstring>stayThereWhenScrollingRadioButton</cstring>
+      </property>
+     </widget>
+    </item>
+    <item row="2" column="1">
+-    <widget class="QRadioButton" name="neverShowWrapNoticeRadioButton">
++    <widget class="QRadioButton" name="stayThereWhenScrollingRadioButton">
+      <property name="text">
+-      <string>Never</string>
++      <string>Stay there</string>
+      </property>
+     </widget>
+    </item>
+    <item row="3" column="1">
+-    <widget class="QRadioButton" name="wrapNoticeOnSlideshowRadioButton">
++    <widget class="QRadioButton" name="loopWhenScrollingRadioButton">
+      <property name="text">
+-      <string>Only during slideshows</string>
++      <string>Loop</string>
++     </property>
++    </widget>
++   </item>
++   <item row="4" column="0">
++    <widget class="QLabel" name="label_8">
++     <property name="text">
++      <string>When reaching last/first image in slideshow:</string>
++     </property>
++     <property name="buddy">
++      <cstring>stayThereWhenSlideshowRadioButton</cstring>
+      </property>
+     </widget>
+    </item>
+    <item row="4" column="1">
+-    <widget class="QRadioButton" name="alwaysShowWrapNoticeRadioButton">
++    <widget class="QRadioButton" name="stayThereWhenSlideshowRadioButton">
+      <property name="text">
+-      <string>Always</string>
++      <string>Stay there</string>
+      </property>
+     </widget>
+    </item>
+    <item row="5" column="1">
++    <widget class="QRadioButton" name="loopWhenSlideshowRadioButton">
++     <property name="text">
++      <string>Loop</string>
++     </property>
++    </widget>
++   </item>
++   <item row="6" column="1">
+     <spacer name="verticalSpacer_1">
+      <property name="orientation">
+       <enum>Qt::Vertical</enum>
+@@ -82,7 +99,7 @@
+      </property>
+     </spacer>
+    </item>
+-   <item row="6" column="0">
++   <item row="7" column="0">
+     <widget class="QLabel" name="label_3">
+      <property name="text">
+       <string>Fullscreen background:</string>
+@@ -92,21 +109,21 @@
+      </property>
+     </widget>
+    </item>
+-   <item row="6" column="1">
++   <item row="7" column="1">
+     <widget class="QRadioButton" name="fullscreenBackgroundImageRadioButton">
+      <property name="text">
+       <string>Dark gray texture</string>
+      </property>
+     </widget>
+    </item>
+-   <item row="7" column="1">
++   <item row="8" column="1">
+     <widget class="QRadioButton" name="fullscreenBackgroundBlackRadioButton">
+      <property name="text">
+       <string>Black</string>
+      </property>
+     </widget>
+    </item>
+-   <item row="8" column="1">
++   <item row="9" column="1">
+     <spacer name="verticalSpacer_3">
+      <property name="orientation">
+       <enum>Qt::Vertical</enum>
+@@ -122,7 +139,7 @@
+      </property>
+     </spacer>
+    </item>
+-   <item row="9" column="0">
++   <item row="10" column="0">
+     <widget class="QLabel" name="label_4">
+      <property name="text">
+       <string>Lossy image save quality:</string>
+@@ -132,7 +149,7 @@
+      </property>
+     </widget>
+    </item>
+-   <item row="9" column="1">
++   <item row="10" column="1">
+     <layout class="QHBoxLayout" name="horizontalLayout">
+      <item>
+       <widget class="QSlider" name="kcfg_JPEGQuality">
+@@ -190,7 +207,7 @@
+      </item>
+     </layout>
+    </item>
+-   <item row="10" column="1">
++   <item row="11" column="1">
+     <widget class="QLabel" name="lossyImageFormatHelpLabel">
+      <property name="text">
+       <string>The quality level when saving images using lossy image formats such as JPEG, WEBP, AVIF, HEIF, and HEIC. Higher quality increases the file size.</string>
+@@ -200,7 +217,7 @@
+      </property>
+     </widget>
+    </item>
+-   <item row="11" column="1">
++   <item row="12" column="1">
+     <spacer name="verticalSpacer_4">
+      <property name="orientation">
+       <enum>Qt::Vertical</enum>
+@@ -216,28 +233,28 @@
+      </property>
+     </spacer>
+    </item>
+-   <item row="12" column="0">
++   <item row="13" column="0">
+     <widget class="QLabel" name="label_5">
+      <property name="text">
+       <string>Thumbnail actions:</string>
+      </property>
+     </widget>
+    </item>
+-   <item row="13" column="1">
++   <item row="14" column="1">
+     <widget class="QRadioButton" name="allButtonsThumbnailActionsRadioButton">
+      <property name="text">
+       <string>All buttons</string>
+      </property>
+     </widget>
+    </item>
+-   <item row="14" column="1">
++   <item row="15" column="1">
+     <widget class="QRadioButton" name="selectionOnlyThumbnailActionsRadioButton">
+      <property name="text">
+       <string>Show selection button only</string>
+      </property>
+     </widget>
+    </item>
+-   <item row="15" column="1">
++   <item row="16" column="1">
+     <widget class="QRadioButton" name="noneThumbnailActionsRadioButton">
+      <property name="text">
+       <string>None</string>
+@@ -249,9 +266,10 @@
+  <tabstops>
+   <tabstop>kcfg_ListVideos</tabstop>
+   <tabstop>kcfg_AutoplayVideos</tabstop>
+-  <tabstop>neverShowWrapNoticeRadioButton</tabstop>
+-  <tabstop>wrapNoticeOnSlideshowRadioButton</tabstop>
+-  <tabstop>alwaysShowWrapNoticeRadioButton</tabstop>
++  <tabstop>stayThereWhenScrollingRadioButton</tabstop>
++  <tabstop>loopWhenScrollingRadioButton</tabstop>
++  <tabstop>stayThereWhenSlideshowRadioButton</tabstop>
++  <tabstop>loopWhenSlideshowRadioButton</tabstop>
+   <tabstop>fullscreenBackgroundImageRadioButton</tabstop>
+   <tabstop>fullscreenBackgroundBlackRadioButton</tabstop>
+   <tabstop>kcfg_JPEGQuality</tabstop>
+diff --git a/app/mainwindow.cpp b/app/mainwindow.cpp
+index 34dda7b..5e4143c 100644
+--- a/app/mainwindow.cpp
++++ b/app/mainwindow.cpp
+@@ -104,12 +104,10 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
+ #include "thumbnailviewhelper.h"
+ #include <lib/archiveutils.h>
+ #include <lib/contextmanager.h>
+-#include <lib/disabledactionshortcutmonitor.h>
+ #include <lib/document/documentfactory.h>
+ #include <lib/documentonlyproxymodel.h>
+ #include <lib/gvdebug.h>
+ #include <lib/gwenviewconfig.h>
+-#include <lib/hud/hudbuttonbox.h>
+ #include <lib/mimetypeutils.h>
+ #ifdef HAVE_QTDBUS
+ #include <QDBusPendingReply>
+@@ -215,7 +213,6 @@ struct MainWindow::Private {
+     QAction *mToggleSlideShowAction;
+     KToggleAction *mShowMenuBarAction;
+     KToggleAction *mShowStatusBarAction;
+-    QPointer<HudButtonBox> hudButtonBox;
+ #ifdef KF5Purpose_FOUND
+     Purpose::Menu *mShareMenu;
+     KToolBarPopupAction *mShareAction;
+@@ -369,12 +366,6 @@ struct MainWindow::Private {
+         });
+     }
+ 
+-    void installDisabledActionShortcutMonitor(QAction *action, const char *slot)
+-    {
+-        auto *monitor = new DisabledActionShortcutMonitor(action, q);
+-        connect(monitor, SIGNAL(activated()), q, slot);
+-    }
+-
+     void setupActions()
+     {
+         KActionCollection *actionCollection = q->actionCollection();
+@@ -440,14 +431,12 @@ struct MainWindow::Private {
+         mGoToPreviousAction->setIcon(QIcon::fromTheme("go-previous-view"));
+         mGoToPreviousAction->setText(i18nc("@action Go to previous image", "Previous"));
+         mGoToPreviousAction->setToolTip(i18nc("@info:tooltip", "Go to previous image"));
+-        installDisabledActionShortcutMonitor(mGoToPreviousAction, SLOT(showFirstDocumentReached()));
+ 
+         mGoToNextAction = view->addAction("go_next", q, SLOT(goToNext()));
+         mGoToNextAction->setPriority(QAction::LowPriority);
+         mGoToNextAction->setIcon(QIcon::fromTheme("go-next-view"));
+         mGoToNextAction->setText(i18nc("@action Go to next image", "Next"));
+         mGoToNextAction->setToolTip(i18nc("@info:tooltip", "Go to next image"));
+-        installDisabledActionShortcutMonitor(mGoToNextAction, SLOT(showLastDocumentReached()));
+ 
+         mGoToFirstAction = view->addAction("go_first", q, SLOT(goToFirst()));
+         mGoToFirstAction->setPriority(QAction::LowPriority);
+@@ -1419,13 +1408,11 @@ void MainWindow::goToPrevious()
+         fileItem = previousIndex.data(KDirModel::FileItemRole).value<KFileItem>();
+     } while (previousIndex.isValid() && !MimeTypeUtils::imageMimeTypes().contains(fileItem.currentMimeType().name()));
+ 
+-    if (!previousIndex.isValid()
+-        && (GwenviewConfig::navigationEndNotification() == SlideShow::NeverWarn
+-            || (GwenviewConfig::navigationEndNotification() == SlideShow::WarnOnSlideshow && !d->mSlideShow->isRunning() && !d->mFullScreenAction->isChecked())
+-            || d->hudButtonBox)) {
+-        d->goToLastDocument();
+-    } else if (!previousIndex.isValid()) {
+-        showFirstDocumentReached();
++    if (!previousIndex.isValid()) {
++        // We reached the first image: either stay there or loop to the last one
++        if (navigationEndBehavior() == NavigationEndBehavior::Loop) {
++            d->goToLastDocument();
++        }
+     } else {
+         d->goTo(-1);
+     }
+@@ -1445,13 +1432,11 @@ void MainWindow::goToNext()
+         fileItem = nextIndex.data(KDirModel::FileItemRole).value<KFileItem>();
+     } while (nextIndex.isValid() && !MimeTypeUtils::imageMimeTypes().contains(fileItem.currentMimeType().name()));
+ 
+-    if (!nextIndex.isValid()
+-        && (GwenviewConfig::navigationEndNotification() == SlideShow::NeverWarn
+-            || (GwenviewConfig::navigationEndNotification() == SlideShow::WarnOnSlideshow && !d->mSlideShow->isRunning() && !d->mFullScreenAction->isChecked())
+-            || d->hudButtonBox)) {
+-        d->goToFirstDocument();
+-    } else if (!nextIndex.isValid()) {
+-        showLastDocumentReached();
++    if (!nextIndex.isValid()) {
++        // We reached the last image: either stay there or loop to the first one
++        if (navigationEndBehavior() == NavigationEndBehavior::Loop) {
++            d->goToFirstDocument();
++        }
+     } else {
+         d->goTo(1);
+     }
+@@ -1490,8 +1475,10 @@ void MainWindow::updatePreviousNextActions()
+         int row = currentIndex.row();
+         QModelIndex prevIndex = d->mDirModel->index(row - 1, 0);
+         QModelIndex nextIndex = d->mDirModel->index(row + 1, 0);
+-        hasPrevious = GwenviewConfig::navigationEndNotification() != SlideShow::AlwaysWarn || (prevIndex.isValid() && !d->indexIsDirOrArchive(prevIndex));
+-        hasNext = GwenviewConfig::navigationEndNotification() != SlideShow::AlwaysWarn || (nextIndex.isValid() && !d->indexIsDirOrArchive(nextIndex));
++        // When the behavior is to loop, there is always something to go to
++        const bool loops = navigationEndBehavior() == NavigationEndBehavior::Loop;
++        hasPrevious = loops || (prevIndex.isValid() && !d->indexIsDirOrArchive(prevIndex));
++        hasNext = loops || (nextIndex.isValid() && !d->indexIsDirOrArchive(nextIndex));
+     } else {
+         hasPrevious = false;
+         hasNext = false;
+@@ -1503,6 +1490,16 @@ void MainWindow::updatePreviousNextActions()
+     d->mGoToLastAction->setEnabled(hasNext);
+ }
+ 
++NavigationEndBehavior::Enum MainWindow::navigationEndBehavior() const
++{
++    // In fullscreen mode Gwenview is generally used to run a slideshow, so the
++    // slideshow setting is used there as well.
++    if (d->mSlideShow->isRunning() || d->mFullScreenAction->isChecked()) {
++        return GwenviewConfig::slideshowNavigationEndBehavior();
++    }
++    return GwenviewConfig::navigationEndBehavior();
++}
++
+ void MainWindow::leaveFullScreen()
+ {
+     if (d->mFullScreenAction->isChecked()) {
+@@ -1748,6 +1745,8 @@ void MainWindow::loadConfig()
+     d->mContextManager->loadConfig();
+     d->mSideBar->loadConfig();
+     d->loadSplitterConfig();
++    // The behavior when reaching the first/last image may have changed
++    updatePreviousNextActions();
+ }
+ 
+ void MainWindow::saveConfig()
+@@ -1932,34 +1931,6 @@ void MainWindow::readProperties(const KConfigGroup &group)
+     }
+ }
+ 
+-void MainWindow::showFirstDocumentReached()
+-{
+-    if (d->hudButtonBox || d->mCurrentMainPageId != ViewMainPageId) {
+-        return;
+-    }
+-    d->hudButtonBox = new HudButtonBox;
+-    d->hudButtonBox->setText(i18n("You reached the first document, what do you want to do?"));
+-    d->hudButtonBox->addButton(i18n("Stay There"));
+-    d->hudButtonBox->addAction(d->mGoToLastAction, i18n("Go to the Last Document"));
+-    d->hudButtonBox->addAction(d->mBrowseAction, i18n("Go Back to the Document List"));
+-    d->hudButtonBox->addCountDown(15000);
+-    d->mViewMainPage->showMessageWidget(d->hudButtonBox, Qt::AlignCenter);
+-}
+-
+-void MainWindow::showLastDocumentReached()
+-{
+-    if (d->hudButtonBox || d->mCurrentMainPageId != ViewMainPageId) {
+-        return;
+-    }
+-    d->hudButtonBox = new HudButtonBox;
+-    d->hudButtonBox->setText(i18n("You reached the last document, what do you want to do?"));
+-    d->hudButtonBox->addButton(i18n("Stay There"));
+-    d->hudButtonBox->addAction(d->mGoToFirstAction, i18n("Go to the First Document"));
+-    d->hudButtonBox->addAction(d->mBrowseAction, i18n("Go Back to the Document List"));
+-    d->hudButtonBox->addCountDown(15000);
+-    d->mViewMainPage->showMessageWidget(d->hudButtonBox, Qt::AlignCenter);
+-}
+-
+ void MainWindow::replaceLocation()
+ {
+     QLineEdit *lineEdit = d->mUrlNavigator->editor()->lineEdit();
+diff --git a/app/mainwindow.h b/app/mainwindow.h
+index 09c451b..ac07aad 100644
+--- a/app/mainwindow.h
++++ b/app/mainwindow.h
+@@ -26,6 +26,9 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
+ // KF
+ #include <KXmlGuiWindow>
+ 
++// Local
++#include <lib/navigationendbehavior.h>
++
+ class QModelIndex;
+ 
+ class QUrl;
+@@ -130,9 +133,6 @@ private Q_SLOTS:
+     void toggleMenuBar();
+     void toggleStatusBar(bool visible);
+ 
+-    void showFirstDocumentReached();
+-    void showLastDocumentReached();
+-
+     void replaceLocation();
+ 
+ private:
+@@ -146,6 +146,14 @@ private:
+     void mouseButtonNavigate(QMouseEvent *);
+ 
+     void folderViewUrlChanged(const QUrl &url);
++
++    /**
++     * @return the behavior to adopt when the first or the last image is
++     * reached: this is the slideshow behavior when a slideshow is running or
++     * when Gwenview is in fullscreen mode, the regular browsing behavior
++     * otherwise.
++     */
++    NavigationEndBehavior::Enum navigationEndBehavior() const;
+ };
+ 
+ } // namespace
+diff --git a/lib/gwenviewconfig.kcfg b/lib/gwenviewconfig.kcfg
+index 1b0e2d1..faece5d 100644
+--- a/lib/gwenviewconfig.kcfg
++++ b/lib/gwenviewconfig.kcfg
+@@ -6,7 +6,7 @@
+                         http://www.kde.org/standards/kcfg/1.0/kcfg.xsd">
+     <include>lib/sorting.h</include>
+     <include>lib/zoommode.h</include>
+-    <include>lib/slideshow.h</include>
++    <include>lib/navigationendbehavior.h</include>
+     <include>lib/thumbnailactions.h</include>
+     <include>lib/mousewheelbehavior.h</include>
+     <include>lib/fullscreenbackground.h</include>
+@@ -223,13 +223,26 @@
+             <default>true</default>
+         </entry>
+ 
+-        <entry name="NavigationEndNotification" type="Enum">
+-            <choices name="Gwenview::SlideShow::NavigationEndNotification">
+-                <choice name="NavigationEndNotification::NeverWarn"/>
+-                <choice name="NavigationEndNotification::WarnOnSlideshow"/>
+-                <choice name="NavigationEndNotification::AlwaysWarn"/>
++        <entry name="NavigationEndBehavior" type="Enum">
++            <choices name="Gwenview::NavigationEndBehavior::Enum">
++                <choice name="NavigationEndBehavior::Stay"/>
++                <choice name="NavigationEndBehavior::Loop"/>
+             </choices>
+-            <default>Gwenview::SlideShow::NavigationEndNotification::WarnOnSlideshow</default>
++            <default>Gwenview::NavigationEndBehavior::Stay</default>
++            <whatsthis>Defines what happens when the last or the first image is
++            reached while scrolling through the images: either stay on that
++            image or continue with the first/last image.</whatsthis>
++        </entry>
++
++        <entry name="SlideshowNavigationEndBehavior" type="Enum">
++            <choices name="Gwenview::NavigationEndBehavior::Enum">
++                <choice name="NavigationEndBehavior::Stay"/>
++                <choice name="NavigationEndBehavior::Loop"/>
++            </choices>
++            <default>Gwenview::NavigationEndBehavior::Stay</default>
++            <whatsthis>Defines what happens when the last or the first image is
++            reached during a slideshow: either stay on that image or continue
++            with the first/last image.</whatsthis>
+         </entry>
+     </group>
+ 
+@@ -326,10 +339,6 @@
+             <label>Show slideshow in fullscreen mode</label>
+             <default>true</default>
+         </entry>
+-        <entry name="loop" type="Bool">
+-            <label>Loop on images</label>
+-            <default>false</default>
+-        </entry>
+         <entry name="stopAtEnd" key="stop at end" type="Bool">
+             <label>Stop at last image of folder</label>
+             <default>false</default>
+diff --git a/lib/navigationendbehavior.h b/lib/navigationendbehavior.h
+new file mode 100644
+index 0000000..661150b
+--- /dev/null
++++ b/lib/navigationendbehavior.h
+@@ -0,0 +1,45 @@
++// vim: set tabstop=4 shiftwidth=4 expandtab:
++/*
++Gwenview: an image viewer
++Copyright 2022 The Gwenview developers
++
++This program is free software; you can redistribute it and/or modify it under
++the terms of the GNU General Public License as published by the Free Software
++Foundation; either version 2 of the License, or (at your option) any later
++version.
++
++This program is distributed in the hope that it will be useful, but WITHOUT ANY
++WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR
++A PARTICULAR PURPOSE.  See the GNU General Public License for more details.
++
++You should have received a copy of the GNU General Public License along with
++this program; if not, write to the Free Software Foundation, Inc., 51 Franklin
++Street, Fifth Floor, Boston, MA 02110-1301, USA.
++*/
++#ifndef NAVIGATIONENDBEHAVIOR_H
++#define NAVIGATIONENDBEHAVIOR_H
++
++// Qt
++
++// KF
++
++// Local
++
++namespace Gwenview
++{
++namespace NavigationEndBehavior
++{
++/**
++ * This enum describes what has to happen when the first or the last image of
++ * a list of images is reached.
++ */
++enum Enum {
++    Stay, ///< Stay on the first/last image
++    Loop, ///< Continue with the last/first image
++};
++
++} // namespace NavigationEndBehavior
++
++} // namespace Gwenview
++
++#endif /* NAVIGATIONENDBEHAVIOR_H */
+diff --git a/lib/slideshow.cpp b/lib/slideshow.cpp
+index c49166b..7a8ed99 100644
+--- a/lib/slideshow.cpp
++++ b/lib/slideshow.cpp
+@@ -46,6 +46,15 @@ namespace Gwenview
+ #define LOG(x) ;
+ #endif
+ 
++/**
++ * @return true if the slideshow has to start over when it reaches the end of
++ * the list of images, false if it has to stop there.
++ */
++static bool slideshowLoops()
++{
++    return GwenviewConfig::slideshowNavigationEndBehavior() == NavigationEndBehavior::Loop;
++}
++
+ enum State {
+     Paused,
+     Started,
+@@ -100,7 +109,7 @@ struct SlideShowPrivate {
+         GV_RETURN_VALUE_IF_FAIL2(it != mUrls.constEnd(), QUrl(), "Current url not found in list.");
+ 
+         ++it;
+-        if (GwenviewConfig::loop()) {
++        if (slideshowLoops()) {
+             // Looping, if we reach the end, start again
+             if (it == mUrls.constEnd()) {
+                 it = mUrls.constBegin();
+@@ -136,7 +145,7 @@ struct SlideShowPrivate {
+     QUrl findNextRandomUrl()
+     {
+         if (mShuffledUrls.empty()) {
+-            if (GwenviewConfig::loop()) {
++            if (slideshowLoops()) {
+                 initShuffledUrls();
+             } else {
+                 return QUrl();
+@@ -189,7 +198,7 @@ SlideShow::SlideShow(QObject *parent)
+     connect(d->mRandomAction, &QAction::toggled, this, &SlideShow::slotRandomActionToggled);
+     connect(d->mRandomAction, &QAction::triggered, this, &SlideShow::updateConfig);
+ 
+-    d->mLoopAction->setChecked(GwenviewConfig::loop());
++    d->mLoopAction->setChecked(slideshowLoops());
+     d->mRandomAction->setChecked(GwenviewConfig::random());
+ }
+ 
+@@ -309,7 +318,7 @@ bool SlideShow::isRunning() const
+ 
+ void SlideShow::updateConfig()
+ {
+-    GwenviewConfig::setLoop(d->mLoopAction->isChecked());
++    GwenviewConfig::setSlideshowNavigationEndBehavior(d->mLoopAction->isChecked() ? NavigationEndBehavior::Loop : NavigationEndBehavior::Stay);
+     GwenviewConfig::setRandom(d->mRandomAction->isChecked());
+ }
+ 
+diff --git a/lib/slideshow.h b/lib/slideshow.h
+index caa6ffd..7a44a67 100644
+--- a/lib/slideshow.h
++++ b/lib/slideshow.h
+@@ -29,6 +29,9 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA.
+ 
+ // KF
+ 
++// Local
++#include <lib/navigationendbehavior.h>
++
+ class QAction;
+ 
+ namespace Gwenview
+@@ -38,13 +41,6 @@ class GWENVIEWLIB_EXPORT SlideShow : public QObject
+ {
+     Q_OBJECT
+ public:
+-    enum NavigationEndNotification {
+-        NeverWarn,
+-        WarnOnSlideshow,
+-        AlwaysWarn,
+-    };
+-    Q_ENUM(NavigationEndNotification)
+-
+     explicit SlideShow(QObject *parent);
+     ~SlideShow() override;
+ 

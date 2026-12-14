@@ -1,0 +1,15 @@
+# Sources downloaded and unpacked by build.sh - not part of the repository
+/src/
+
+# Temporary build trees, downloaded AppImage tools and the local sysroot
+/.work/
+
+# Built artifacts; they are published as GitHub release assets
+/build/
+
+# Local task list
+/gwenview-task.txt
+
+# Patch leftovers
+*.orig
+*.rej

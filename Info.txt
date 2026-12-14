@@ -1,0 +1,142 @@
+Gwenview 21.12.3 local patches
+=============================
+
+This tree rebuilds the Ubuntu/Kubuntu package gwenview 4:21.12.3-0ubuntu1
+with local changes.  build.sh downloads and unpacks the original source
+package and applies the patches in patches/ in numeric order.  The
+resulting packages keep the original name and version.
+
+The patches are cumulative: each one applies on top of the previous ones.
+The sources are never committed to this repository: they are downloaded
+from the distribution archive and the changes live only in patches/.
+
+
+0001-configure-what-happens-when-reaching-the-last-first-image.patch
+----------------------------------------------------------------------
+
+Replaces the old HUD dialog ("You reached the last/first document, what do
+you want to do?") with two configuration options in
+"Configure Gwenview" > General:
+
+  * "When reaching last/first image in scrolling" (Stay there / Loop)
+  * "When reaching last/first image in slideshow" (Stay there / Loop)
+
+"Stay there" keeps the current image and disables the Next/Previous actions
+at the end of the list.  "Loop" continues with the first/last image.
+
+The old "Notify after reaching the last image" option and its
+ImageView/NavigationEndNotification key are removed.  The new keys are:
+
+  * ImageView/NavigationEndBehavior
+  * ImageView/SlideshowNavigationEndBehavior
+
+The Loop check box of the fullscreen slideshow options now drives the
+slideshow setting; the old "slide show/loop" key is no longer used.
+
+Main source files: app/configdialog.cpp, app/configdialog.h,
+app/generalconfigpage.ui, app/mainwindow.cpp, app/mainwindow.h,
+lib/gwenviewconfig.kcfg, lib/navigationendbehavior.h (new), lib/slideshow.cpp,
+lib/slideshow.h.
+
+
+0002-add-with-fixes-to-the-version-in-about-gwenview.patch
+---------------------------------------------------------
+
+Appends " (With fixes)" to the application version, so that
+"About Gwenview" and `gwenview --version` report "21.12.3 (With fixes)".
+
+Main source file: lib/about.cpp.
+
+
+0003-show-overlay-message-when-reaching-the-last-first-item.patch
+---------------------------------------------------------------
+
+Shows a brief overlay message when the user tries to browse past the last
+image or before the first image:
+
+  * "Last item reached"
+  * "First item reached"
+
+The message is shown for both scrolling and slideshow navigation, including
+mouse-wheel navigation and shortcuts of disabled Next/Previous actions.
+
+The display duration is configurable in "Configure Gwenview" > General,
+directly after the navigation end settings:
+
+  * Option: "Overlay message duration"
+  * Range: 1 to 5 seconds (default: 2 seconds)
+  * Config key: ImageView/NavigationEndMessageDuration
+
+With the "Loop" behavior, the same message is shown first and Gwenview waits
+until it has disappeared before jumping to the first/last image.  Any other
+navigation cancels a pending loop.
+
+The existing HUD message bubble is reused for the overlay.  Its countdown is
+restarted correctly so that the configured duration is honored and the
+message disappears afterwards.
+
+Main source files: app/generalconfigpage.ui, app/mainwindow.cpp,
+app/mainwindow.h, lib/gwenviewconfig.kcfg, lib/hud/hudcountdown.cpp,
+lib/hud/hudmessagebubble.cpp, lib/hud/hudmessagebubble.h.
+
+
+0004-use-the-local-ui-settings-as-default.patch
+----------------------------------------------
+
+Makes the factory-default user interface the one used on the author's
+desktop, so that a fresh installation starts with the same layout:
+
+  * The main toolbar contains the same actions, in the same order, as the
+    saved ~/.local/share/kxmlgui5/gwenview/gwenviewui.rc: start page,
+    browse/view/slideshow, previous/next, the zoom actions, fullscreen,
+    delete/trash, rotate, resize/crop/red-eye reduction and the hamburger
+    menu.  "Align with sidebar", "Show editing tools" and "Share" are no
+    longer on the toolbar.
+  * The toolbar is not movable any more (MainWindow/ToolBarsMovable=Disabled).
+  * The menu bar stays hidden and the window starts maximized, like the
+    saved MainWindow state.
+
+The defaults of the settings which differ from the upstream ones are taken
+from the local gwenviewrc as well:
+
+  * General/BackgroundColorMode=Neutral (was Auto)
+  * General/SideBarPage=operations (was information)
+  * SideBar/SideBarSplitterSizes=182,841
+  * FullScreen/ShowFullScreenThumbnails=false (was true)
+  * ImageView/MouseWheelBehavior=Browse (was Scroll)
+  * ImageView/NavigationEndMessageDuration=1 (was 2)
+
+Existing configuration files are not touched: the new defaults are only
+used where the user has not chosen a value yet, i.e. on a fresh profile.
+
+Main source files: app/gwenviewui.rc, app/generalconfigpage.ui,
+app/mainwindow.cpp, lib/gwenviewconfig.kcfg.
+
+
+Building and installing
+-----------------------
+
+  ./build.sh             build the packages (patches are applied automatically)
+  ./build.sh --force     rebuild even if packages already exist
+  ./build-appimage.sh    build the AppImage (builds the package first if needed)
+
+The rebuilt package is copied to build/:
+
+  gwenview_21.12.3-0ubuntu1_amd64.deb
+
+and the AppImage is copied to:
+
+  Gwenview-21.12.3-fixes-x86_64.AppImage
+
+keep.txt lists the binary packages which build.sh keeps in build/; the
+debug symbol and source package artifacts are not kept.
+
+Only the gwenview binary package needs to be reinstalled:
+
+  sudo apt-get install -f -y --reinstall --allow-downgrades \
+      ./build/gwenview_21.12.3-0ubuntu1_amd64.deb
+
+The AppImage does not need to be installed:
+
+  chmod +x ./build/Gwenview-21.12.3-fixes-x86_64.AppImage
+  ./build/Gwenview-21.12.3-fixes-x86_64.AppImage

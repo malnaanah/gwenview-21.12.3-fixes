@@ -1,0 +1,19 @@
+Subject: [PATCH] Add "(With fixes)" to the version shown in About Gwenview
+
+This source tree is rebuilt with the local fixes for the behaviour when
+reaching the last/first image.  Append "(With fixes)" to the application
+version so that "About Gwenview" (and --version) make it clear which build
+is running.
+
+diff --git a/lib/about.cpp b/lib/about.cpp
+--- a/lib/about.cpp
++++ b/lib/about.cpp
+@@ -33,7 +33,7 @@
+ {
+ KAboutData *createAboutData(const QString &appName, const QString &programName)
+ {
+-    auto *data = new KAboutData(appName, programName, QStringLiteral(GWENVIEW_VERSION_STRING));
++    auto *data = new KAboutData(appName, programName, QStringLiteral(GWENVIEW_VERSION_STRING " (With fixes)"));
+     data->setLicense(KAboutLicense::GPL);
+     data->setCopyrightStatement(i18n("Copyright 2000-2019 Gwenview authors"));
+     data->setProductName("gwenview");

@@ -1,0 +1,429 @@
+Subject: [PATCH] Show an overlay message when reaching the last/first item
+
+When the user tries to go past the last image or before the first image,
+show a "Last item reached" or "First item reached" overlay message instead
+of silently ignoring the request.  The message is shown for both the
+navigation actions and the mouse wheel, including when the Next/Previous
+actions are disabled and their shortcuts are pressed.
+
+The duration of the overlay message is configurable in "Configure
+Gwenview" > General, from 1 to 5 seconds (2 seconds by default).
+
+When the "Loop" behavior is selected, the message is shown as well and
+Gwenview waits for it to disappear before jumping to the first/last image.
+
+The countdown of the message bubble is restarted properly so that the
+configured duration is honored and the bubble is hidden afterwards.
+
+diff --git a/app/generalconfigpage.ui b/app/generalconfigpage.ui
+index 5800a3a..9ad404b 100644
+--- a/app/generalconfigpage.ui
++++ b/app/generalconfigpage.ui
+@@ -83,7 +83,33 @@
+      </property>
+     </widget>
+    </item>
++   <item row="6" column="0">
++    <widget class="QLabel" name="label_9">
++     <property name="text">
++      <string>Overlay message duration:</string>
++     </property>
++     <property name="buddy">
++      <cstring>kcfg_NavigationEndMessageDuration</cstring>
++     </property>
++    </widget>
++   </item>
+    <item row="6" column="1">
++    <widget class="QSpinBox" name="kcfg_NavigationEndMessageDuration">
++     <property name="suffix">
++      <string> seconds</string>
++     </property>
++     <property name="minimum">
++      <number>1</number>
++     </property>
++     <property name="maximum">
++      <number>5</number>
++     </property>
++     <property name="value">
++      <number>2</number>
++     </property>
++    </widget>
++   </item>
++   <item row="7" column="1">
+     <spacer name="verticalSpacer_1">
+      <property name="orientation">
+       <enum>Qt::Vertical</enum>
+@@ -99,7 +125,7 @@
+      </property>
+     </spacer>
+    </item>
+-   <item row="7" column="0">
++   <item row="8" column="0">
+     <widget class="QLabel" name="label_3">
+      <property name="text">
+       <string>Fullscreen background:</string>
+@@ -109,21 +135,21 @@
+      </property>
+     </widget>
+    </item>
+-   <item row="7" column="1">
++   <item row="8" column="1">
+     <widget class="QRadioButton" name="fullscreenBackgroundImageRadioButton">
+      <property name="text">
+       <string>Dark gray texture</string>
+      </property>
+     </widget>
+    </item>
+-   <item row="8" column="1">
++   <item row="9" column="1">
+     <widget class="QRadioButton" name="fullscreenBackgroundBlackRadioButton">
+      <property name="text">
+       <string>Black</string>
+      </property>
+     </widget>
+    </item>
+-   <item row="9" column="1">
++   <item row="10" column="1">
+     <spacer name="verticalSpacer_3">
+      <property name="orientation">
+       <enum>Qt::Vertical</enum>
+@@ -139,7 +165,7 @@
+      </property>
+     </spacer>
+    </item>
+-   <item row="10" column="0">
++   <item row="11" column="0">
+     <widget class="QLabel" name="label_4">
+      <property name="text">
+       <string>Lossy image save quality:</string>
+@@ -149,7 +175,7 @@
+      </property>
+     </widget>
+    </item>
+-   <item row="10" column="1">
++   <item row="11" column="1">
+     <layout class="QHBoxLayout" name="horizontalLayout">
+      <item>
+       <widget class="QSlider" name="kcfg_JPEGQuality">
+@@ -207,7 +233,7 @@
+      </item>
+     </layout>
+    </item>
+-   <item row="11" column="1">
++   <item row="12" column="1">
+     <widget class="QLabel" name="lossyImageFormatHelpLabel">
+      <property name="text">
+       <string>The quality level when saving images using lossy image formats such as JPEG, WEBP, AVIF, HEIF, and HEIC. Higher quality increases the file size.</string>
+@@ -217,7 +243,7 @@
+      </property>
+     </widget>
+    </item>
+-   <item row="12" column="1">
++   <item row="13" column="1">
+     <spacer name="verticalSpacer_4">
+      <property name="orientation">
+       <enum>Qt::Vertical</enum>
+@@ -233,28 +259,28 @@
+      </property>
+     </spacer>
+    </item>
+-   <item row="13" column="0">
++   <item row="14" column="0">
+     <widget class="QLabel" name="label_5">
+      <property name="text">
+       <string>Thumbnail actions:</string>
+      </property>
+     </widget>
+    </item>
+-   <item row="14" column="1">
++   <item row="15" column="1">
+     <widget class="QRadioButton" name="allButtonsThumbnailActionsRadioButton">
+      <property name="text">
+       <string>All buttons</string>
+      </property>
+     </widget>
+    </item>
+-   <item row="15" column="1">
++   <item row="16" column="1">
+     <widget class="QRadioButton" name="selectionOnlyThumbnailActionsRadioButton">
+      <property name="text">
+       <string>Show selection button only</string>
+      </property>
+     </widget>
+    </item>
+-   <item row="16" column="1">
++   <item row="17" column="1">
+     <widget class="QRadioButton" name="noneThumbnailActionsRadioButton">
+      <property name="text">
+       <string>None</string>
+@@ -270,6 +296,7 @@
+   <tabstop>loopWhenScrollingRadioButton</tabstop>
+   <tabstop>stayThereWhenSlideshowRadioButton</tabstop>
+   <tabstop>loopWhenSlideshowRadioButton</tabstop>
++  <tabstop>kcfg_NavigationEndMessageDuration</tabstop>
+   <tabstop>fullscreenBackgroundImageRadioButton</tabstop>
+   <tabstop>fullscreenBackgroundBlackRadioButton</tabstop>
+   <tabstop>kcfg_JPEGQuality</tabstop>
+diff --git a/app/mainwindow.cpp b/app/mainwindow.cpp
+index 5e4143c..661bf93 100644
+--- a/app/mainwindow.cpp
++++ b/app/mainwindow.cpp
+@@ -104,10 +104,12 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
+ #include "thumbnailviewhelper.h"
+ #include <lib/archiveutils.h>
+ #include <lib/contextmanager.h>
++#include <lib/disabledactionshortcutmonitor.h>
+ #include <lib/document/documentfactory.h>
+ #include <lib/documentonlyproxymodel.h>
+ #include <lib/gvdebug.h>
+ #include <lib/gwenviewconfig.h>
++#include <lib/hud/hudmessagebubble.h>
+ #include <lib/mimetypeutils.h>
+ #ifdef HAVE_QTDBUS
+ #include <QDBusPendingReply>
+@@ -135,6 +137,8 @@ namespace Gwenview
+ 
+ static const int BROWSE_PRELOAD_DELAY = 1000;
+ static const int VIEW_PRELOAD_DELAY = 100;
++// Time it takes for the navigation end message to fade out.
++static const int NAVIGATION_END_MESSAGE_FADE_DELAY = 300;
+ 
+ static const char *SESSION_CURRENT_PAGE_KEY = "Page";
+ static const char *SESSION_URL_KEY = "Url";
+@@ -180,6 +184,9 @@ struct MainWindow::Private {
+     DocumentInfoProvider *mDocumentInfoProvider;
+     ThumbnailViewHelper *mThumbnailViewHelper;
+     QPointer<ThumbnailProvider> mThumbnailProvider;
++    QPointer<HudMessageBubble> mNavigationEndMessage;
++    QTimer *mNavigationEndLoopTimer = nullptr;
++    bool mNavigationEndLoopToFirst = true;
+     BrowseMainPage *mBrowseMainPage;
+     StartMainPage *mStartMainPage;
+     SideBar *mSideBar;
+@@ -243,6 +250,55 @@ struct MainWindow::Private {
+         connect(mContextManager, &ContextManager::currentDirUrlChanged, q, &MainWindow::slotCurrentDirUrlChanged);
+     }
+ 
++    void showNavigationEndMessage(const QString &text)
++    {
++        if (mCurrentMainPageId != ViewMainPageId) {
++            return;
++        }
++
++        const int duration = GwenviewConfig::navigationEndMessageDuration() * 1000;
++        if (mNavigationEndMessage) {
++            // Reuse the message which is already visible and restart its
++            // countdown.
++            mNavigationEndMessage->setText(text);
++            mNavigationEndMessage->setDuration(duration);
++            mNavigationEndMessage->fadeIn();
++            return;
++        }
++
++        auto *bubble = new HudMessageBubble;
++        bubble->setText(text);
++        bubble->setDuration(duration);
++        mNavigationEndMessage = bubble;
++        mViewMainPage->showMessageWidget(bubble, Qt::AlignCenter);
++    }
++
++    void scheduleNavigationEndLoop(bool toFirst)
++    {
++        if (!mNavigationEndLoopTimer) {
++            mNavigationEndLoopTimer = new QTimer(q);
++            mNavigationEndLoopTimer->setSingleShot(true);
++            QObject::connect(mNavigationEndLoopTimer, &QTimer::timeout, q, [this] {
++                if (mNavigationEndLoopToFirst) {
++                    goToFirstDocument();
++                } else {
++                    goToLastDocument();
++                }
++            });
++        }
++
++        mNavigationEndLoopToFirst = toFirst;
++        // Wait until the overlay message has disappeared before looping.
++        mNavigationEndLoopTimer->start(GwenviewConfig::navigationEndMessageDuration() * 1000 + NAVIGATION_END_MESSAGE_FADE_DELAY);
++    }
++
++    void cancelNavigationEndLoop()
++    {
++        if (mNavigationEndLoopTimer) {
++            mNavigationEndLoopTimer->stop();
++        }
++    }
++
+     void setupWidgets()
+     {
+         mFullScreenContent = new FullScreenContent(q, mGvCore);
+@@ -431,12 +487,20 @@ struct MainWindow::Private {
+         mGoToPreviousAction->setIcon(QIcon::fromTheme("go-previous-view"));
+         mGoToPreviousAction->setText(i18nc("@action Go to previous image", "Previous"));
+         mGoToPreviousAction->setToolTip(i18nc("@info:tooltip", "Go to previous image"));
++        // Show the overlay message when the user tries to go past the first
++        // image even though the action is disabled.
++        auto *previousMonitor = new DisabledActionShortcutMonitor(mGoToPreviousAction, q);
++        QObject::connect(previousMonitor, &DisabledActionShortcutMonitor::activated, q, &MainWindow::showFirstDocumentReached);
+ 
+         mGoToNextAction = view->addAction("go_next", q, SLOT(goToNext()));
+         mGoToNextAction->setPriority(QAction::LowPriority);
+         mGoToNextAction->setIcon(QIcon::fromTheme("go-next-view"));
+         mGoToNextAction->setText(i18nc("@action Go to next image", "Next"));
+         mGoToNextAction->setToolTip(i18nc("@info:tooltip", "Go to next image"));
++        // Show the overlay message when the user tries to go past the last
++        // image even though the action is disabled.
++        auto *nextMonitor = new DisabledActionShortcutMonitor(mGoToNextAction, q);
++        QObject::connect(nextMonitor, &DisabledActionShortcutMonitor::activated, q, &MainWindow::showLastDocumentReached);
+ 
+         mGoToFirstAction = view->addAction("go_first", q, SLOT(goToFirst()));
+         mGoToFirstAction->setPriority(QAction::LowPriority);
+@@ -694,6 +758,8 @@ struct MainWindow::Private {
+         if (!index.isValid()) {
+             return;
+         }
++        // Any actual navigation cancels a pending navigation end loop.
++        cancelNavigationEndLoop();
+         mThumbnailView->setCurrentIndex(index);
+         mThumbnailView->scrollTo(index);
+     }
+@@ -1409,9 +1475,14 @@ void MainWindow::goToPrevious()
+     } while (previousIndex.isValid() && !MimeTypeUtils::imageMimeTypes().contains(fileItem.currentMimeType().name()));
+ 
+     if (!previousIndex.isValid()) {
+-        // We reached the first image: either stay there or loop to the last one
++        // We reached the first image: show the message, then stay there or,
++        // when looping, wait for the message to disappear before going to the
++        // last image.
++        showFirstDocumentReached();
+         if (navigationEndBehavior() == NavigationEndBehavior::Loop) {
+-            d->goToLastDocument();
++            d->scheduleNavigationEndLoop(false);
++        } else {
++            d->cancelNavigationEndLoop();
+         }
+     } else {
+         d->goTo(-1);
+@@ -1433,9 +1504,14 @@ void MainWindow::goToNext()
+     } while (nextIndex.isValid() && !MimeTypeUtils::imageMimeTypes().contains(fileItem.currentMimeType().name()));
+ 
+     if (!nextIndex.isValid()) {
+-        // We reached the last image: either stay there or loop to the first one
++        // We reached the last image: show the message, then stay there or,
++        // when looping, wait for the message to disappear before going to the
++        // first image.
++        showLastDocumentReached();
+         if (navigationEndBehavior() == NavigationEndBehavior::Loop) {
+-            d->goToFirstDocument();
++            d->scheduleNavigationEndLoop(true);
++        } else {
++            d->cancelNavigationEndLoop();
+         }
+     } else {
+         d->goTo(1);
+@@ -1500,6 +1576,16 @@ NavigationEndBehavior::Enum MainWindow::navigationEndBehavior() const
+     return GwenviewConfig::navigationEndBehavior();
+ }
+ 
++void MainWindow::showFirstDocumentReached()
++{
++    d->showNavigationEndMessage(i18n("First item reached"));
++}
++
++void MainWindow::showLastDocumentReached()
++{
++    d->showNavigationEndMessage(i18n("Last item reached"));
++}
++
+ void MainWindow::leaveFullScreen()
+ {
+     if (d->mFullScreenAction->isChecked()) {
+diff --git a/app/mainwindow.h b/app/mainwindow.h
+index ac07aad..a01797f 100644
+--- a/app/mainwindow.h
++++ b/app/mainwindow.h
+@@ -133,6 +133,9 @@ private Q_SLOTS:
+     void toggleMenuBar();
+     void toggleStatusBar(bool visible);
+ 
++    void showFirstDocumentReached();
++    void showLastDocumentReached();
++
+     void replaceLocation();
+ 
+ private:
+diff --git a/lib/gwenviewconfig.kcfg b/lib/gwenviewconfig.kcfg
+index faece5d..9d19fd0 100644
+--- a/lib/gwenviewconfig.kcfg
++++ b/lib/gwenviewconfig.kcfg
+@@ -244,6 +244,15 @@
+             reached during a slideshow: either stay on that image or continue
+             with the first/last image.</whatsthis>
+         </entry>
++
++        <entry name="NavigationEndMessageDuration" type="Int">
++            <default>2</default>
++            <min>1</min>
++            <max>5</max>
++            <whatsthis>Defines how long the overlay message shown when trying
++            to go beyond the last or the first image is displayed, in
++            seconds.</whatsthis>
++        </entry>
+     </group>
+ 
+     <group name="ThumbnailView">
+diff --git a/lib/hud/hudcountdown.cpp b/lib/hud/hudcountdown.cpp
+index 450249d..03d90b3 100644
+--- a/lib/hud/hudcountdown.cpp
++++ b/lib/hud/hudcountdown.cpp
+@@ -38,7 +38,7 @@ HudCountDown::HudCountDown(QGraphicsWidget *parent)
+     : QGraphicsWidget(parent)
+     , d(new HudCountDownPrivate)
+ {
+-    d->mTimeLine = new QTimeLine(0, this);
++    d->mTimeLine = new QTimeLine(1, this);
+     d->mTimeLine->setDirection(QTimeLine::Backward);
+     connect(d->mTimeLine, &QTimeLine::valueChanged, this, &HudCountDown::doUpdate);
+     connect(d->mTimeLine, &QTimeLine::finished, this, &HudCountDown::timeout);
+@@ -55,6 +55,10 @@ HudCountDown::~HudCountDown()
+ 
+ void HudCountDown::start(qreal ms)
+ {
++    // Restart the countdown from the beginning, even if it is already running.
++    // Without stopping first QTimeLine refuses to start again and keeps the
++    // previous duration.
++    d->mTimeLine->stop();
+     d->mTimeLine->setDuration(ms);
+     d->mTimeLine->start();
+     update();
+diff --git a/lib/hud/hudmessagebubble.cpp b/lib/hud/hudmessagebubble.cpp
+index 2618f70..361c3f4 100644
+--- a/lib/hud/hudmessagebubble.cpp
++++ b/lib/hud/hudmessagebubble.cpp
+@@ -75,6 +75,11 @@ void HudMessageBubble::setText(const QString &text)
+     d->mLabel->setText(text);
+ }
+ 
++void HudMessageBubble::setDuration(int msec)
++{
++    d->mCountDown->start(msec);
++}
++
+ HudButton *HudMessageBubble::addButton(const KGuiItem &guiItem)
+ {
+     auto *button = new HudButton;
+diff --git a/lib/hud/hudmessagebubble.h b/lib/hud/hudmessagebubble.h
+index 567162d..18c6263 100644
+--- a/lib/hud/hudmessagebubble.h
++++ b/lib/hud/hudmessagebubble.h
+@@ -50,6 +50,11 @@ public:
+ 
+     void setText(const QString &text);
+ 
++    /**
++     * Defines how long the message is displayed before it fades out.
++     */
++    void setDuration(int msec);
++
+     HudButton *addButton(const KGuiItem &);
+ 
+ private:
