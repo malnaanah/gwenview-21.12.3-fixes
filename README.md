@@ -1,10 +1,16 @@
 # Gwenview 21.12.3 — with fixes
 
 Gwenview 21.12.3 for Ubuntu 22.04 (Kubuntu Jammy), rebuilt with a few local
-changes.  Everything needed to reproduce the build is in this repository:
-the changes are kept as numbered patches which are applied to the pristine
-source package downloaded from the Ubuntu archive.  The sources themselves
-are **not** part of the repository.
+changes.  This repository contains the source code of the Ubuntu source
+package, a set of numbered patches that change the behaviour of the
+application, and the scripts that build the Debian package and a portable
+AppImage from those sources.
+
+The source code is in the `gwenview-21.12.3/` folder, in the same state as
+the original Ubuntu source package (the patches of the distribution and the
+patches of this repository are applied during the build).  The patches of
+this project are kept separately in `patches/`, so they stay easy to review
+and apply on top of the original package.
 
 The packages keep the original name and version: `gwenview 4:21.12.3-0ubuntu1`.
 
@@ -66,6 +72,7 @@ See [Info.txt](Info.txt) for the description of every patch.
 build.sh           download, patch and build the Debian package
 build-appimage.sh  build the AppImage from that package
 patches/           the patches applied to the source package
+gwenview-21.12.3/  the source code (the Ubuntu 22.04 source package)
 Info.txt           a description of each patch
 keep.txt           the packages build.sh keeps in build/
 reinstall.sh       reinstall the rebuilt package
@@ -91,6 +98,10 @@ build/             the packages and the AppImage produced by the scripts
    `patches` directory in alphabetical order,
 3. builds the binary packages with `dpkg-buildpackage` and
 4. copies `gwenview_21.12.3-0ubuntu1_amd64.deb` into `build/`.
+
+The build works on its own copy of the source package in `src/` (which is
+not tracked by git), so the source code in `gwenview-21.12.3/` stays in its
+original state.
 
 `build-appimage.sh` unpacks that package into an AppDir, bundles the Qt/KF5
 libraries, plugins and KIO helpers with `linuxdeploy` and packs the result

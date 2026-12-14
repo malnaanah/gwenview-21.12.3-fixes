@@ -1,0 +1,8 @@
+.*.swp
+tags
+.kdev4/
+*.kdev4
+/build*/
+CMakeLists.txt.user*
+.cmake/
+/.clang-format
