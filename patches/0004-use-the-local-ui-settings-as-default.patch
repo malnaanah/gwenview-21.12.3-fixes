@@ -115,7 +115,20 @@
      loadConfig();
  
      connect(DocumentFactory::instance(), &DocumentFactory::modifiedDocumentListChanged, this, &MainWindow::slotModifiedDocumentListChanged);
-@@ -1912,8 +1916,14 @@
+@@ -1029,6 +1033,12 @@
+     }
+ #endif
+     setAutoSaveSettings();
++
++    // The main toolbar shows icons only in the reference user configuration.
++    // This is set after the saved settings have been applied so that the
++    // text position always starts as icons only.
++    toolBar()->setToolButtonStyle(Qt::ToolButtonIconOnly);
++
+ #ifdef Q_OS_OSX
+     qApp->installEventFilter(this);
+ #endif
+@@ -1912,8 +1922,14 @@
  {
      // We need to delay initializing the action state until the menu bar has
      // been initialized, that's why it's done only in the showEvent()

@@ -93,7 +93,8 @@ desktop, so that a fresh installation starts with the same layout:
     delete/trash, rotate, resize/crop/red-eye reduction and the hamburger
     menu.  "Align with sidebar", "Show editing tools" and "Share" are no
     longer on the toolbar.
-  * The toolbar is not movable any more (MainWindow/ToolBarsMovable=Disabled).
+  * The toolbar is not movable any more (MainWindow/ToolBarsMovable=Disabled)
+    and it shows icons only: the text position is "Icons Only".
   * The menu bar stays hidden and the window starts maximized, like the
     saved MainWindow state.
 

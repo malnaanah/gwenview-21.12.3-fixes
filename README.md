@@ -52,11 +52,11 @@ Gwenview" dialog and in `gwenview --version`.
 
 A fresh installation starts with the user interface of the author's
 desktop: the same main toolbar (with the zoom, delete/trash, rotate and
-image editing actions), a fixed toolbar, a hidden menu bar, a maximized
-window, the *Neutral* background color mode, the *Operations* sidebar page
-and the *Browse* mouse-wheel behaviour.  Existing configuration files are
-not touched; the new defaults only apply where no value has been chosen
-yet.
+image editing actions), icons only, a fixed toolbar, a hidden menu bar, a
+maximized window, the *Neutral* background color mode, the *Operations*
+sidebar page and the *Browse* mouse-wheel behaviour.  Existing
+configuration files are not touched; the new defaults only apply where no
+value has been chosen yet.
 
 See [Info.txt](Info.txt) for the description of every patch.
 
